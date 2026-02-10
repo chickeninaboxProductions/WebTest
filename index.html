@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <link rel="stylesheet" href="css/pico.min.css">
+  <title>WebSocket Client</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .hidden{
+      display:none
+    }
+.pad {
+    width: 240px;
+    height: 240px;
+    border: 3px solid black;
+    border-radius: 12px;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 8px;
+    background: white;
+  }
+
+  .pad button {
+    padding: 0;
+    font-size: 1.4rem;
+    border: 2px solid black;
+  }
+
+  /* keep empty cells invisible */
+  .pad .empty {
+    pointer-events: none;
+    background: transparent;
+    border: none;
+  }
+  </style>
+</head>
+<body>
+  <h1>WebSocket Client</h1>
+  <div id="status">Connecting to server...</div>
+  <div>Your ID: <h2 id="clientId"></h2></div>
+  <div id="Control_panel_Chars">
+    <button onclick="setchar('Timo')">Timothy</button>
+    <button onclick="setchar('Oguy')">Other guy</button>
+    <input type="text" id="nom">
+    <button onclick="Connect(Currentchar)">Connect</button>
+  </div>
+  <div class='hidden'id="Control_panel">
+    
+  <fieldset id="Daction">
+    <button onclick="addDAction('ItemA')">General</button>
+    <button onclick="addDAction('FireA')">Character Action</button>
+    
+    
+  </div>
+  <div id="Movement" class='hidden'>
+    
+    
+    
+    
+    <div class="grid">
+  <div class="pad">
+  <div class="empty"></div>
+  <button onclick="addDirection('GMoveU','U')">↑</button>
+  <div class="empty"></div>
+
+  <button onclick="addDirection('GMoveL','L')">←</button>
+  <button>●</button>
+  <buttoN onclick="addDirection('GMoveR','R')"n>→</button>
+
+  <div class="empty"></div>
+  <button onclick="addDirection('GMoveD','D')">↓</button>
+  <div class="empty"></div>
+</div>
+</div>
+  </div>
+    <button onclick="Cancel()">Cancel</button>
+  </div>
+
+  <script>
+    let clientId = null;
+    let DA = false
+    let ingame = false
+    let Currentchar = "Timo"
+    let actionstring = "";
+    const status = document.getElementById('status');
+    const messages = document.getElementById('messages');
+    const messageInput = document.getElementById('messageInput');
+
+    // Connect to the WebSocket server
+    const ws = new WebSocket('ws://localhost:8080');
+    function _message(ws,to,type,spec){
+if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({"ws":ws,from:"","to": to,"type": type,"spec": spec}));
+}
+    // Connection opened
+    ws.onopen = () => {
+      status.textContent = 'Connected to server';
+      status.style.color = 'green';
+    };
+
+    // Listen for messages
+    ws.onmessage = (event) => {
+      let msg
+      msg = JSON.parse(event.data);
+
+  if (msg.type === "NEWCONNECTION" && msg.to === msg.spec) {
+    clientId = msg.spec;
+
+    return;
+  }
+  if (msg.type === "ENDTURN") {
+    Validate()
+    return;
+  }
+  if (msg.type === "INGAME") {
+    document.getElementById("Control_panel").classList.remove("hidden");
+    document.getElementById("Control_panel_Chars").classList.add("hidden");
+    document.getElementById("Movement").classList.remove("hidden");
+    ingame = true;
+    return;
+  }
+};
+    ws.onerror = (error) => {
+      status.textContent = 'Error: ' + error.message;
+      status.style.color = 'red';
+    };
+
+    // Handle connection close
+    ws.onclose = () => {
+      status.textContent = 'Disconnected from server';
+      status.style.color = 'red';
+    };
+    function addDirection(action,daction) {
+      if (DA) {
+    Add(daction);
+    DA = false;
+    document.getElementById("Daction").disabled = false
+    } 
+    else {
+        Add(action);
+            document.getElementById("clientId").textContent = actionstring;
+    }
+
+    }
+    function addDAction(action) {
+    DA=true
+    
+    if (actionstring.length<30){
+      Add(action)
+      document.getElementById("Daction").disabled = true
+    }
+      
+    }
+    function Validate(){
+      _message(ws,"Godot", "ACTION", actionstring);
+      actionstring = ""
+      DA = false
+      document.getElementById("Daction").disabled = false
+    }
+    function setchar(char){ 
+      Currentchar = char
+    }
+    function Connect(char){
+      let nom = document.getElementById("nom").value
+      _message(ws,"Godot","NEWPLAYER",char+nom)
+    }
+    function Add(action){
+    if (actionstring.length<36){
+      actionstring+=action
+      document.getElementById("clientId").textContent = actionstring;
+    }
+    }
+    function Cancel(){
+    if(actionstring.length!=0)
+    if(actionstring.length%6==0){
+      actionstring=actionstring.substring(0, actionstring.length - 6);
+    }
+    else
+      actionstring=actionstring.substring(0, actionstring.length - actionstring.length%6);
+    DA = false
+    document.getElementById("Daction").disabled = false
+    document.getElementById("clientId").textContent = actionstring;
+  }
+    
+  </script>
+</body>
+</html>
